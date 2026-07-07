@@ -1,0 +1,742 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="referrer" content="no-referrer">
+<title>元教員の相談部屋</title>
+<style>
+  /* ====== デザイントークン（旧Claude Designモックから移植） ====== */
+  :root {
+    --rose: #C98A93;          /* ダスティローズ */
+    --rose-deep: #B07680;
+    --rose-light: #F4E3E6;
+    --mint: #8FBFAC;          /* ミントグリーン */
+    --mint-deep: #6FA893;
+    --mint-light: #E3F0EA;
+    --ivory: #FAF6EE;         /* アイボリー */
+    --card-bg: #FFFDF8;
+    --ink: #4A413C;
+    --ink-soft: #837770;
+    --line: #EAE1D4;
+    --radius-lg: 24px;
+    --radius-md: 16px;
+    --radius-sm: 12px;
+    --shadow: 0 4px 16px rgba(120, 100, 90, 0.10);
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    /* オフライン前提: Webフォント不使用。丸ゴシック系のシステムフォントで代替 */
+    font-family: "M PLUS Rounded 1c", "Hiragino Maru Gothic ProN", "Hiragino Maru Gothic Pro",
+                 "BIZ UDGothic", "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif;
+    background: var(--ivory);
+    color: var(--ink);
+    line-height: 1.75;
+    font-size: 16px;
+    overflow-x: hidden;
+  }
+  a { color: var(--mint-deep); }
+  button { font-family: inherit; cursor: pointer; }
+  img { max-width: 100%; }
+
+  .wrap { max-width: 640px; margin: 0 auto; padding: 0 16px 48px; }
+
+  /* ====== ヘッダー ====== */
+  header {
+    background: linear-gradient(150deg, var(--rose-light), var(--mint-light));
+    border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+    padding: 28px 16px 24px;
+    text-align: center;
+    margin-bottom: 20px;
+  }
+  header .app-title {
+    font-size: 22px;
+    font-weight: 700;
+    color: var(--ink);
+    letter-spacing: 0.04em;
+  }
+  header .app-sub {
+    font-size: 13px;
+    color: var(--ink-soft);
+    margin-top: 2px;
+  }
+  header .catch {
+    display: inline-block;
+    margin-top: 12px;
+    background: rgba(255, 253, 248, 0.85);
+    border-radius: 999px;
+    padding: 8px 18px;
+    font-size: 14px;
+    color: var(--rose-deep);
+    font-weight: 600;
+  }
+  .home-link { cursor: pointer; }
+
+  /* ====== パンくず・戻る ====== */
+  .backbar { margin: 4px 0 16px; }
+  .btn-back {
+    background: var(--card-bg);
+    border: 1.5px solid var(--line);
+    border-radius: 999px;
+    padding: 8px 18px;
+    font-size: 14px;
+    color: var(--ink-soft);
+    font-weight: 600;
+  }
+  .btn-back:active { background: var(--mint-light); }
+
+  /* ====== 安心バナー ====== */
+  .reassure {
+    background: var(--mint-light);
+    border-radius: var(--radius-md);
+    padding: 14px 18px;
+    font-size: 14px;
+    color: var(--ink);
+    margin-bottom: 20px;
+  }
+
+  /* ====== カテゴリカード（トップ） ====== */
+  .cat-grid { display: grid; grid-template-columns: 1fr; gap: 14px; }
+  @media (min-width: 560px) { .cat-grid { grid-template-columns: 1fr 1fr; } }
+  .cat-card {
+    display: block; width: 100%; text-align: left;
+    background: var(--card-bg);
+    border: 1.5px solid var(--line);
+    border-radius: var(--radius-lg);
+    padding: 20px 20px 18px;
+    box-shadow: var(--shadow);
+    transition: transform 0.1s ease;
+  }
+  .cat-card:active { transform: scale(0.98); }
+  .cat-card .cat-emoji { font-size: 26px; display: block; margin-bottom: 6px; }
+  .cat-card .cat-name { font-size: 17px; font-weight: 700; }
+  .cat-card .cat-desc { font-size: 13px; color: var(--ink-soft); margin-top: 4px; }
+  .cat-card .cat-count {
+    display: inline-block; margin-top: 10px;
+    background: var(--mint-light); color: var(--mint-deep);
+    border-radius: 999px; padding: 2px 12px; font-size: 12px; font-weight: 700;
+  }
+  .cat-card.annai-cat { border-color: var(--rose-light); background: #FFFBF9; }
+  .cat-card.annai-cat .cat-count { background: var(--rose-light); color: var(--rose-deep); }
+  .cat-card.preparing { opacity: 0.75; }
+  .cat-card.preparing .cat-count { background: #F0EAE0; color: var(--ink-soft); }
+
+  /* ====== 最近見たカード ====== */
+  .recent-box { margin: 22px 0 6px; }
+  .recent-box h2 { font-size: 14px; color: var(--ink-soft); margin-bottom: 8px; }
+  .recent-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .recent-chip {
+    background: var(--card-bg); border: 1.5px solid var(--line);
+    border-radius: 999px; padding: 6px 14px; font-size: 13px; color: var(--ink);
+    max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+
+  /* ====== カード一覧（カテゴリ内） ====== */
+  .group-title {
+    font-size: 14px; font-weight: 700; color: var(--mint-deep);
+    margin: 22px 0 10px; padding-left: 4px;
+  }
+  .card-list { display: grid; grid-template-columns: 1fr; gap: 10px; }
+  .card-item {
+    display: flex; align-items: center; gap: 12px; width: 100%; text-align: left;
+    background: var(--card-bg); border: 1.5px solid var(--line);
+    border-radius: var(--radius-md); padding: 14px 16px;
+  }
+  .card-item:active { background: var(--mint-light); }
+  .card-item .ci-title { font-size: 15px; font-weight: 700; }
+  .card-item .ci-desc { font-size: 12.5px; color: var(--ink-soft); margin-top: 2px; }
+  .card-item .ci-arrow { margin-left: auto; color: var(--rose); font-weight: 700; flex-shrink: 0; }
+
+  /* ====== カード詳細 ====== */
+  .card-detail {
+    background: var(--card-bg); border: 1.5px solid var(--line);
+    border-radius: var(--radius-lg); padding: 20px 18px 24px; box-shadow: var(--shadow);
+  }
+  .card-detail h1 { font-size: 19px; line-height: 1.5; margin-bottom: 4px; }
+  .card-detail .cd-desc { font-size: 13.5px; color: var(--ink-soft); margin-bottom: 14px; }
+  .card-img-frame {
+    background: var(--ivory); border-radius: var(--radius-md);
+    overflow: hidden; text-align: center;
+  }
+  .card-img-frame img { display: block; width: 100%; height: auto; border-radius: var(--radius-md); }
+  .img-fallback {
+    display: none; padding: 28px 18px; font-size: 14px; color: var(--ink-soft);
+    background: var(--rose-light); border-radius: var(--radius-md); text-align: left;
+  }
+  .save-guide {
+    margin-top: 14px; background: var(--mint-light); border-radius: var(--radius-md);
+    padding: 14px 16px; font-size: 13px; color: var(--ink);
+  }
+  .save-guide strong { color: var(--mint-deep); }
+  .btn-download {
+    display: inline-block; margin-top: 10px;
+    background: var(--mint); color: #fff; text-decoration: none;
+    border: none; border-radius: 999px; padding: 10px 22px; font-size: 14px; font-weight: 700;
+  }
+  .btn-download:active { background: var(--mint-deep); }
+
+  /* ====== 文例コピー ====== */
+  .copy-block {
+    margin-top: 16px; background: var(--ivory);
+    border: 1.5px dashed var(--line); border-radius: var(--radius-md); padding: 14px 16px;
+  }
+  .copy-block .cb-label { font-size: 13px; font-weight: 700; color: var(--rose-deep); margin-bottom: 6px; }
+  .copy-block .cb-text { font-size: 14px; white-space: pre-wrap; }
+  .btn-copy {
+    margin-top: 10px; background: var(--rose); color: #fff;
+    border: none; border-radius: 999px; padding: 8px 20px; font-size: 13.5px; font-weight: 700;
+  }
+  .btn-copy:active { background: var(--rose-deep); }
+  .btn-copy.copied { background: var(--mint-deep); }
+
+  /* ====== 橋渡しリンク ====== */
+  .bridge {
+    display: block; width: 100%; text-align: left; margin-top: 18px;
+    background: var(--rose-light); border: 1.5px solid #E9CCd2;
+    border-radius: var(--radius-md); padding: 14px 16px;
+    font-size: 14px; font-weight: 700; color: var(--rose-deep);
+  }
+  .bridge small { display: block; font-weight: 400; color: var(--ink-soft); margin-top: 2px; }
+
+  /* ====== 案内カード（テキストカード） ====== */
+  .annai-card {
+    background: #FFFBF9; border: 1.5px solid var(--rose-light);
+    border-radius: var(--radius-lg); padding: 24px 20px; box-shadow: var(--shadow);
+  }
+  .annai-card h1 { font-size: 19px; line-height: 1.5; color: var(--rose-deep); margin-bottom: 14px; }
+  .annai-card .lead { font-size: 15px; margin-bottom: 18px; white-space: pre-wrap; }
+  .annai-card h2 {
+    font-size: 14.5px; color: var(--mint-deep); margin: 18px 0 8px;
+    border-left: 4px solid var(--mint); padding-left: 8px;
+  }
+  .annai-card ul, .annai-card ol { padding-left: 22px; font-size: 14.5px; }
+  .annai-card li { margin-bottom: 8px; }
+  .annai-card .closing {
+    margin-top: 18px; background: var(--ivory); border-radius: var(--radius-md);
+    padding: 14px 16px; font-size: 13.5px; color: var(--ink-soft);
+  }
+  .annai-card .common-note {
+    margin-top: 14px; font-size: 12.5px; color: var(--ink-soft); text-align: center;
+  }
+  .consult-cta {
+    display: block; margin: 16px auto 0; background: none;
+    border: 1.5px solid var(--line); border-radius: 999px;
+    padding: 10px 20px; font-size: 13px; color: var(--ink-soft);
+  }
+  .consult-cta:active { background: var(--mint-light); }
+
+  /* ====== じゅんび中 ====== */
+  .preparing-box {
+    background: var(--card-bg); border: 1.5px dashed var(--line);
+    border-radius: var(--radius-lg); padding: 32px 20px; text-align: center;
+  }
+  .preparing-box .pb-emoji { font-size: 34px; }
+  .preparing-box h1 { font-size: 18px; margin: 8px 0 6px; }
+  .preparing-box p { font-size: 14px; color: var(--ink-soft); }
+
+  /* ====== モーダル ====== */
+  .modal-bg {
+    display: none; position: fixed; inset: 0; background: rgba(74, 65, 60, 0.45);
+    z-index: 50; align-items: center; justify-content: center; padding: 24px;
+  }
+  .modal-bg.open { display: flex; }
+  .modal {
+    background: var(--card-bg); border-radius: var(--radius-lg);
+    padding: 28px 24px; max-width: 400px; width: 100%; text-align: center;
+  }
+  .modal p { font-size: 15px; margin-bottom: 18px; }
+  .modal button {
+    background: var(--mint); color: #fff; border: none; border-radius: 999px;
+    padding: 10px 28px; font-size: 14px; font-weight: 700;
+  }
+
+  /* ====== フッター ====== */
+  footer {
+    margin-top: 40px; padding: 24px 16px 8px; border-top: 1.5px solid var(--line);
+    font-size: 12px; color: var(--ink-soft); text-align: center; line-height: 1.9;
+  }
+  footer .privacy { font-weight: 700; color: var(--mint-deep); }
+
+  .toast {
+    position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%);
+    background: var(--ink); color: #fff; border-radius: 999px;
+    padding: 10px 22px; font-size: 13.5px; opacity: 0; pointer-events: none;
+    transition: opacity 0.25s ease; z-index: 60; white-space: nowrap;
+  }
+  .toast.show { opacity: 0.92; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="home-link" onclick="location.hash=''">
+    <div class="app-title" id="headerTitle"></div>
+    <div class="app-sub">元教員22年の実感から作った、学校連絡の道しるべ</div>
+  </div>
+  <div class="catch">ひとりで悩まないで、ここで話してみませんか？</div>
+</header>
+
+<div class="wrap">
+  <main id="app"></main>
+
+  <footer>
+    <p class="privacy">このアプリは入力情報を一切収集しません</p>
+    <p>内容は一般的な目安です。学校により異なります。<br>緊急時は学校・専門機関へご相談ください。</p>
+    <p id="footerCopy"></p>
+  </footer>
+</div>
+
+<div class="modal-bg" id="modalBg" onclick="if(event.target===this)closeModal()">
+  <div class="modal">
+    <p id="modalText"></p>
+    <button onclick="closeModal()">とじる</button>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+"use strict";
+
+/* ================================================================
+   アプリ設定 — 正式名が決まったら APP_NAME の1箇所だけ変更すればOK
+   ================================================================ */
+const APP_NAME = "元教員の相談部屋";
+
+/* ================================================================
+   カードデータ
+   - copyTexts: 正本（案内カード4枚＋5〜7番原稿【確定版】/ 棚卸し表）に
+     記載のある文例のみ収録。それ以外のカードは画像が本体（文例の捏造はしない）
+   - bridge: true = 案内カード1「不登校・行きしぶり」への橋渡しリンクを表示
+   ================================================================ */
+const CATEGORIES = [
+  {
+    id: "kesseki", emoji: "🌅", name: "欠席の連絡",
+    desc: "朝の欠席連絡、症状・場面べつの文例カード",
+    reassure: "学校への連絡は、文章力を試すものではありません。短くて大丈夫です。",
+    groups: [
+      { title: "まず知っておきたいこと", ids: ["kesseki_00", "kesseki_01"] },
+      { title: "症状べつの文例", ids: ["kesseki_02", "kesseki_03", "kesseki_04", "kesseki_06", "kesseki_07", "kesseki_09"] },
+      { title: "通院・家庭の事情・遅刻", ids: ["kesseki_10", "kesseki_11", "kesseki_12"] },
+      { title: "気持ち・行きしぶりが心配なとき", ids: ["kesseki_08", "kesseki_13", "kesseki_16"] },
+      { title: "書き方のコツ・まとめ", ids: ["kesseki_14", "kesseki_15"] }
+    ]
+  },
+  {
+    id: "renraku", emoji: "📞", name: "学校への連絡のしかた",
+    desc: "電話していい時間帯、電話・アプリ・連絡帳の使い分け",
+    reassure: "「これくらいで連絡していいのかな」と迷う内容ほど、連絡して大丈夫なことが多いです。",
+    groups: [
+      { title: "連絡のきほん", ids: ["renraku_01", "renraku_02"] }
+    ]
+  },
+  {
+    id: "tannin", emoji: "🌱", name: "担任に相談したいとき",
+    desc: "相談の切り出し方と、家庭の気づきを伝える準備",
+    reassure: "長く書かなくて大丈夫。「家庭ではこう見えています」だけで、りっぱな相談の始まりです。",
+    groups: [
+      { title: "相談の切り出し方", ids: ["soudan_01", "soudan_02"] },
+      { title: "相談の材料づくり（おうちでのメモ）", ids: ["soudan_03", "soudan_04"] }
+    ]
+  },
+  { id: "annai", emoji: "🕊️", name: "案内カード", isAnnai: true,
+    desc: "不登校・いじめ・性・発達。専門の窓口への道案内" },
+  { id: "sensei", emoji: "🤝", name: "先生との関係", preparing: true,
+    desc: "連絡していい境界線、お願いの伝え方 など" },
+  { id: "yujin", emoji: "🧒", name: "友人関係", preparing: true,
+    desc: "トラブルを知ったとき、学校への伝え方 など" },
+  { id: "gakushu", emoji: "📚", name: "学習", preparing: true,
+    desc: "宿題・授業の心配、支援級の相談の始め方 など" }
+];
+
+const CARDS = {
+  /* --- 欠席の連絡（16枚） --- */
+  kesseki_00: { title: "理由欄の書き方ガイド", desc: "理由欄は診断書でも反省文でもありません。学校が知りたいのは2点だけ。" },
+  kesseki_01: { title: "一番シンプルな形", desc: "迷ったらこの形。最小の定型文と応用のしかた。",
+    copyTexts: [{ label: "一番シンプルな文例", text: "体調不良のため、本日は欠席します。家庭で様子を見ます。" }] },
+  kesseki_02: { title: "発熱がある場合", desc: "発熱時の文例3段階と、先生側の受け取り方。" },
+  kesseki_03: { title: "腹痛がある場合", desc: "腹痛時の文例。原因を朝に決めつけなくて大丈夫です。" },
+  kesseki_04: { title: "頭痛がある場合", desc: "頭痛時の文例。疲労・寝不足の可能性もふくめて。" },
+  kesseki_06: { title: "咳・のどの痛みがある場合", desc: "咳・のどの痛みの文例。発熱の有無で2パターン。" },
+  kesseki_07: { title: "だるさ・疲れが強い場合", desc: "症状名がはっきりしない「だるさ」のときの文例。" },
+  kesseki_08: { title: "学校に行きたくないと言っている場合", desc: "行きしぶりの朝の伝え方。理由を無理に作らなくて大丈夫です。", bridge: true },
+  kesseki_09: { title: "理由がはっきりしない場合", desc: "「わからない」ことも大事な情報。そのまま出せる文例。" },
+  kesseki_10: { title: "通院・受診の場合", desc: "病名は書かなくてOK。時間と状況だけ伝わればじゅうぶん。" },
+  kesseki_11: { title: "家庭の事情・忌引きの場合", desc: "詳細は不要、後日補足でOKという線引きと文例。" },
+  kesseki_12: { title: "遅刻か欠席か迷う場合", desc: "朝の時点で決めきれないときの「様子見」の伝え方2パターン。" },
+  kesseki_13: { title: "先生に知っておいてほしいことがある場合", desc: "登校しぶりが続くとき、学校の様子を聞きたいときの文例。", bridge: true },
+  kesseki_14: { title: "書かなくていいこと", desc: "反省・長い経緯・子どもへの不満・未確認の推測。書かなくていい4つ。" },
+  kesseki_15: { title: "まとめ", desc: "学校への連絡は文章力を試すものではない、という着地。" },
+  kesseki_16: { title: "欠席が2日以上続くとき", desc: "2日目以降は「今の状態＋見通し」を少しだけ。文例3種。", bridge: true,
+    copyTexts: [
+      { label: "文例A（体調）", text: "昨日に続き、体調が戻りきらないため本日も欠席します。家庭で様子を見ています。週明けも登校が難しそうな場合は、また相談させてください。よろしくお願いします。" },
+      { label: "文例B（行きしぶり）", text: "昨日に続き、今朝も登校への不安が強く、準備が進まない状態です。本日も欠席して家庭で様子を見ます。学校での様子について、またご相談させてください。よろしくお願いします。" },
+      { label: "文例C（理由がはっきりしない）", text: "昨日に続き、今朝も登校が難しい状態です。本人も理由をうまく話せていません。本日は欠席して家庭で様子を見ます。同じ様子が続くようでしたら、学校での様子も相談させてください。よろしくお願いします。" }
+    ] },
+
+  /* --- 学校への連絡のしかた（2枚） --- */
+  renraku_01: { title: "学校に電話していい時間帯", desc: "朝の職員室の実情と、落ち着いて話せる時間の目安。※学校により異なります",
+    copyTexts: [{ label: "電話の時間を相談する文例", text: "お世話になっております。少し相談したいことがあります。お電話でお話しできる時間帯がありましたら、教えていただけると助かります。よろしくお願いします。" }] },
+  renraku_02: { title: "電話・アプリ・連絡帳の使い分け", desc: "「急ぎ具合」×「話の長さ」で迷わず選べる連絡方法ガイド。" },
+
+  /* --- 担任に相談したいとき（4枚） --- */
+  soudan_01: { title: "連絡するか迷ったときの3分類", desc: "①家庭で見る日 ②メモだけ残す日 ③学校に共有する日。判断の目安。" },
+  soudan_02: { title: "相談メッセージの文例", desc: "「家庭で見えていることを伝える＋学校での様子を聞く」。長く書かなくて大丈夫。" },
+  soudan_03: { title: "子どもの小さな変化を見逃さないメモ", desc: "8つのサインと、日付＋一言の変化メモ例。相談の材料になります。" },
+  soudan_04: { title: "「できたことメモ」で見える成長", desc: "困ったことだけでなく「できたこと」も記録。面談・相談で活きるメモの型。" }
+};
+
+/* --- 案内カード4枚（確定版テキスト・2026-07-06えいちゃん採用） --- */
+const ANNAI_CARDS = [
+  {
+    id: "annai_01",
+    title: "不登校・行きしぶりが続くとき",
+    short: "「行きたくない」が続くとき、一緒に見る人を増やす道案内",
+    lead: "「行きたくない」が続く朝は、子どもより親のほうが息が詰まりますよね。\n先に一つだけ。あなたの育て方のせい、ではありません。",
+    sections: [
+      { h: "まず", type: "ul", items: [
+        "無理に理由を聞き出さなくて大丈夫です。理由は本人にも分からないことが多いです",
+        "「いつから・どんな朝の様子か・家庭でどう過ごしているか」を短くメモしておくと、後の相談がぐっと楽になります"
+      ]},
+      { h: "相談の順路", type: "ol", items: [
+        "担任へ「家庭ではこう見えています。学校での様子を教えてください」と事実だけ共有",
+        "スクールカウンセラー・養護教諭への相談を学校にお願いできます（保護者だけの相談もOK）",
+        "学校の外にも居場所と学びの場があります → 「教育支援センター＋お住まいの市町村名」で検索。教育委員会の教育相談窓口にも相談できます"
+      ]},
+      { h: "子ども本人・親子で話せる場所", type: "ul", items: [
+        "「24時間子供SOSダイヤル」「親子のための相談LINE」で検索"
+      ]}
+    ],
+    closing: "「学校へ行かせるかどうか」だけで考えるより、今の子どもの状態を一緒に見る人を増やすことが大切です。このアプリの文例がお手伝いできるのは「連絡のしかた」まで。ここから先は、人と一緒に考えるのがいちばんです。"
+  },
+  {
+    id: "annai_02",
+    title: "いじめかもしれないと思ったとき",
+    short: "疑いの段階で動いていい。記録と相談の順路",
+    lead: "「疑い」の段階でも、胸がざわつくのは当然です。疑いの段階で動いていいんです。",
+    sections: [
+      { h: "まず", type: "ul", items: [
+        "子どもが話してくれたら、最初に「話してくれてありがとう」を",
+        "子どもが詳しく話せなくても、保護者が気づいた変化は大事な情報です。メモしておきましょう: 持ち物の変化／登校前の不安／特定の友だちの名前を避ける／帰宅後・寝る前の様子（日付と事実を短く）"
+      ]},
+      { h: "相談の順路", type: "ol", items: [
+        "担任へ、決めつけではなく相談として:「家庭ではこう見えています。学校での様子を教えてください」",
+        "動きが見えなければ、学年主任・教頭へ（順番に上がるのが結局いちばん早いです）",
+        "学校だけで不安が残る場合 → 「お住まいの自治体名＋いじめ相談」で検索（教育委員会の窓口）"
+      ]},
+      { h: "子ども本人が話せる場所", type: "ul", items: [
+        "「24時間子供SOSダイヤル」「チャイルドライン」で検索"
+      ]}
+    ],
+    closing: "けが・お金・脅しがからむ時は、ためらわずに学校と警察の相談窓口へ。ここは「様子見」の場面ではありません。"
+  },
+  {
+    id: "annai_03",
+    title: "性に関する不安や被害があるとき",
+    short: "いちばん相談しにくいテーマこそ、外の窓口を頼っていい",
+    lead: "いちばん相談しにくくて、いちばん一人で抱えやすいテーマだと思います。\n家庭だけで抱え込まないでください。",
+    sections: [
+      { h: "まず", type: "ul", items: [
+        "詮索しない・叱らない。無理に詳しく聞き出しすぎる必要はありません",
+        "「何があっても味方でいる」が伝わることが、何よりも先です。本人が話し始めたら、さえぎらずに最後まで"
+      ]},
+      { h: "相談の順路", type: "ol", items: [
+        "学校なら、養護教諭（保健室の先生）が入口として相談しやすい存在です。担任だけでなく、管理職・スクールカウンセラーにつなげてもらう選択もあります",
+        "学校に言いにくい内容は、外部の窓口から始めて大丈夫です → 「ワンストップ支援センター」で検索（性被害の相談窓口。#8891で最寄りにつながります）。医療・心理・法律の支援につながれます"
+      ]},
+      { h: "子ども本人が話せる場所", type: "ul", items: [
+        "「チャイルドライン」「親子のための相談LINE」で検索"
+      ]}
+    ],
+    closing: "「大げさかもしれない」と思っても、専門の人に相談してから考えて大丈夫です。被害の可能性がある時は、メッセージや記録を消さないでください。"
+  },
+  {
+    id: "annai_04",
+    title: "発達や特性が気になるとき",
+    short: "「心配になること」と「診断」は別の話。相談の始め方",
+    lead: "落ち着きがない。切り替えに時間がかかる。忘れ物が多い。友だちとの距離感が難しい。\nこうした様子が続くと気になりますよね。でも、「心配になること」と「何かの診断」は、まったく別の話です。\n気づこうとしている時点で、もう十分、ちゃんと向き合っている親です。",
+    sections: [
+      { h: "まず", type: "ul", items: [
+        "記録してみましょう: どの場面で・何が起きて・何をすると少し動きやすいのか（「授業中に」「週に何回か」レベルでOK）",
+        "「性格なのか特性なのか」を家庭の中で決めなくていいです。一場面だけで決めつける必要もありません"
+      ]},
+      { h: "相談の順路", type: "ol", items: [
+        "担任へ「家庭ではこう見えています。学校ではどうでしょうか」から（家と学校で見え方が違うことは、とても多いです）",
+        "特別支援教育コーディネーターの先生への相談を学校にお願いできます（多くの学校に配置されています。呼び方は学校で確認を）",
+        "学校の外 → 「お住まいの自治体名＋発達相談」で検索。公的情報は「発達障害ナビポータル」で検索"
+      ]}
+    ],
+    closing: "相談＝すぐ支援級、ではありません。まず「一緒に様子を見ましょう」から始まるのが普通です。診断名を急ぐより、子どもが過ごしやすくなる条件を一緒に探すことが先。診断や検査の判断は医療・専門機関の領域なので、このアプリは「相談の始め方」までをお手伝いします。"
+  }
+];
+const ANNAI_COMMON_NOTE = "このカードは道案内です。あなたとお子さんの状況をいちばん分かるのは、直接話せる相手です。";
+
+/* ================================================================
+   ここから下はエンジン（データを触るだけなら上だけ編集すればOK）
+   ================================================================ */
+const $app = document.getElementById("app");
+
+/* --- localStorage（保存するのはカードIDのみ。個人情報は保存しない） --- */
+const RECENT_KEY = "soudan_recent_cards";
+function getRecent() {
+  try { return JSON.parse(localStorage.getItem(RECENT_KEY)) || []; } catch (e) { return []; }
+}
+function pushRecent(id) {
+  try {
+    let list = getRecent().filter(x => x !== id);
+    list.unshift(id);
+    localStorage.setItem(RECENT_KEY, JSON.stringify(list.slice(0, 6)));
+  } catch (e) { /* プライベートブラウズ等では黙ってスキップ */ }
+}
+
+/* --- ユーティリティ --- */
+function esc(s) {
+  return String(s).replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
+}
+function findCategoryOfCard(cardId) {
+  for (const cat of CATEGORIES) {
+    if (cat.groups && cat.groups.some(g => g.ids.includes(cardId))) return cat;
+  }
+  return null;
+}
+function cardTitleById(id) {
+  if (CARDS[id]) return CARDS[id].title;
+  const a = ANNAI_CARDS.find(c => c.id === id);
+  return a ? a.title : null;
+}
+
+/* --- モーダル / トースト --- */
+function openModal(text) {
+  document.getElementById("modalText").textContent = text;
+  document.getElementById("modalBg").classList.add("open");
+}
+function closeModal() { document.getElementById("modalBg").classList.remove("open"); }
+let toastTimer = null;
+function showToast(msg) {
+  const t = document.getElementById("toast");
+  t.textContent = msg;
+  t.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove("show"), 1800);
+}
+
+/* --- コピー（クリップボードAPI不可の環境ではフォールバック） --- */
+function copyText(btn, encoded) {
+  const text = decodeURIComponent(encoded);
+  const done = () => {
+    btn.classList.add("copied");
+    btn.textContent = "コピーしました ✓";
+    showToast("文例をコピーしました");
+    setTimeout(() => { btn.classList.remove("copied"); btn.textContent = "この文例をコピー"; }, 2000);
+  };
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(done).catch(() => fallbackCopy(text, done));
+  } else {
+    fallbackCopy(text, done);
+  }
+}
+function fallbackCopy(text, done) {
+  const ta = document.createElement("textarea");
+  ta.value = text;
+  ta.style.position = "fixed"; ta.style.opacity = "0";
+  document.body.appendChild(ta);
+  ta.select();
+  try { document.execCommand("copy"); done(); } catch (e) { showToast("長押しで選択してコピーしてください"); }
+  document.body.removeChild(ta);
+}
+
+function consultPlaceholder() {
+  openModal("準備中です。公式LINEでご案内予定です。もうしばらくお待ちください。");
+}
+function imgError(img) {
+  img.style.display = "none";
+  const fb = img.parentElement.querySelector(".img-fallback");
+  if (fb) fb.style.display = "block";
+}
+
+/* --- 画面: トップ --- */
+function renderHome() {
+  let html = '<div class="cat-grid">';
+  for (const cat of CATEGORIES) {
+    const cls = cat.preparing ? "cat-card preparing" : (cat.isAnnai ? "cat-card annai-cat" : "cat-card");
+    let count;
+    if (cat.preparing) count = "じゅんび中";
+    else if (cat.isAnnai) count = ANNAI_CARDS.length + "枚";
+    else count = cat.groups.reduce((n, g) => n + g.ids.length, 0) + "枚";
+    html += `
+      <button class="${cls}" onclick="location.hash='#cat/${cat.id}'">
+        <span class="cat-emoji">${cat.emoji}</span>
+        <span class="cat-name">${esc(cat.name)}</span>
+        <div class="cat-desc">${esc(cat.desc)}</div>
+        <span class="cat-count">${count}</span>
+      </button>`;
+  }
+  html += "</div>";
+
+  const recent = getRecent().filter(id => cardTitleById(id));
+  if (recent.length) {
+    html += '<div class="recent-box"><h2>さいきん見たカード</h2><div class="recent-chips">';
+    for (const id of recent) {
+      const target = CARDS[id] ? "#card/" + id : "#annai/" + id;
+      html += `<button class="recent-chip" onclick="location.hash='${target}'">${esc(cardTitleById(id))}</button>`;
+    }
+    html += "</div></div>";
+  }
+  $app.innerHTML = html;
+}
+
+/* --- 画面: カテゴリ --- */
+function renderCategory(catId) {
+  const cat = CATEGORIES.find(c => c.id === catId);
+  if (!cat) { renderHome(); return; }
+
+  let html = `<div class="backbar"><button class="btn-back" onclick="location.hash=''">← もどる</button></div>`;
+
+  if (cat.preparing) {
+    html += `
+      <div class="preparing-box">
+        <div class="pb-emoji">${cat.emoji}</div>
+        <h1>「${esc(cat.name)}」は じゅんび中です</h1>
+        <p>${esc(cat.desc)}</p>
+        <p style="margin-top:10px;">このアプリは少しずつカードを増やしていく「追記型」です。<br>できあがったカードから順に、ここに並びます。</p>
+      </div>`;
+    $app.innerHTML = html;
+    return;
+  }
+
+  if (cat.isAnnai) {
+    html += `<div class="reassure">深刻なテーマは、文例だけで解決しようとしないのが誠実だと考えています。ここは専門の窓口への道案内です。</div>`;
+    html += '<div class="card-list">';
+    for (const a of ANNAI_CARDS) {
+      html += `
+        <button class="card-item" onclick="location.hash='#annai/${a.id}'">
+          <span>
+            <span class="ci-title">${esc(a.title)}</span>
+            <div class="ci-desc">${esc(a.short)}</div>
+          </span>
+          <span class="ci-arrow">›</span>
+        </button>`;
+    }
+    html += "</div>";
+    $app.innerHTML = html;
+    return;
+  }
+
+  if (cat.reassure) html += `<div class="reassure">${esc(cat.reassure)}</div>`;
+  for (const g of cat.groups) {
+    html += `<div class="group-title">${esc(g.title)}</div><div class="card-list">`;
+    for (const id of g.ids) {
+      const c = CARDS[id];
+      html += `
+        <button class="card-item" onclick="location.hash='#card/${id}'">
+          <span>
+            <span class="ci-title">${esc(c.title)}</span>
+            <div class="ci-desc">${esc(c.desc)}</div>
+          </span>
+          <span class="ci-arrow">›</span>
+        </button>`;
+    }
+    html += "</div>";
+  }
+  $app.innerHTML = html;
+}
+
+/* --- 画面: 解決カード詳細 --- */
+function renderCard(cardId) {
+  const c = CARDS[cardId];
+  if (!c) { renderHome(); return; }
+  const cat = findCategoryOfCard(cardId);
+  pushRecent(cardId);
+
+  const imgPath = `assets/cards/${cardId}.png`;
+  let html = `
+    <div class="backbar"><button class="btn-back" onclick="location.hash='#cat/${cat ? cat.id : ""}'">← ${cat ? esc(cat.name) : "もどる"}</button></div>
+    <div class="card-detail">
+      <h1>${esc(c.title)}</h1>
+      <div class="cd-desc">${esc(c.desc)}</div>
+      <div class="card-img-frame">
+        <img src="${imgPath}" alt="${esc(c.title)}の解決カード" loading="lazy" onerror="imgError(this)">
+        <div class="img-fallback">
+          <strong>画像を読み込めませんでした。</strong><br>
+          このカードの要点: ${esc(c.desc)}<br>
+          （assetsフォルダごと開いているかご確認ください）
+        </div>
+      </div>
+      <div class="save-guide">
+        <strong>💾 カードの保存のしかた</strong><br>
+        スマホ: 画像を長押し →「写真に追加」「画像を保存」<br>
+        パソコン: 画像を右クリック →「名前を付けて画像を保存」
+        <br>
+        <a class="btn-download" href="${imgPath}" download="${esc(c.title)}.png">画像を保存する</a>
+      </div>`;
+
+  if (c.copyTexts) {
+    for (const t of c.copyTexts) {
+      html += `
+        <div class="copy-block">
+          <div class="cb-label">📋 ${esc(t.label)}（テキスト版）</div>
+          <div class="cb-text">${esc(t.text)}</div>
+          <button class="btn-copy" onclick="copyText(this,'${encodeURIComponent(t.text)}')">この文例をコピー</button>
+        </div>`;
+    }
+  }
+
+  if (c.bridge) {
+    html += `
+      <button class="bridge" onclick="location.hash='#annai/annai_01'">
+        → 案内カード: 不登校・行きしぶりが続くとき
+        <small>続くようなら、ひとりで抱え込まない道案内があります</small>
+      </button>`;
+  }
+
+  html += "</div>";
+  $app.innerHTML = html;
+  window.scrollTo(0, 0);
+}
+
+/* --- 画面: 案内カード詳細 --- */
+function renderAnnai(cardId) {
+  const a = ANNAI_CARDS.find(x => x.id === cardId);
+  if (!a) { renderHome(); return; }
+  pushRecent(cardId);
+
+  let html = `
+    <div class="backbar"><button class="btn-back" onclick="location.hash='#cat/annai'">← 案内カード</button></div>
+    <div class="annai-card">
+      <h1>${esc(a.title)}</h1>
+      <div class="lead">${esc(a.lead)}</div>`;
+
+  for (const s of a.sections) {
+    html += `<h2>${esc(s.h)}</h2><${s.type}>`;
+    for (const item of s.items) html += `<li>${esc(item)}</li>`;
+    html += `</${s.type}>`;
+  }
+
+  html += `
+      <div class="closing">${esc(a.closing)}</div>
+      <div class="common-note">${esc(ANNAI_COMMON_NOTE)}</div>
+      <button class="consult-cta" onclick="consultPlaceholder()">それでも迷うときは、元教員に直接相談できます（初回無料）</button>
+    </div>`;
+  $app.innerHTML = html;
+  window.scrollTo(0, 0);
+}
+
+/* --- ルーター（ハッシュ式・オフラインのfile://でも動作） --- */
+function route() {
+  const hash = location.hash.replace(/^#/, "");
+  const [view, id] = hash.split("/");
+  if (view === "cat" && id) renderCategory(id);
+  else if (view === "card" && id) renderCard(id);
+  else if (view === "annai" && id) renderAnnai(id);
+  else renderHome();
+}
+window.addEventListener("hashchange", route);
+
+/* --- 起動（アプリ名の反映はここ1箇所） --- */
+document.title = APP_NAME;
+document.getElementById("headerTitle").textContent = APP_NAME;
+document.getElementById("footerCopy").textContent = APP_NAME + " — 元教員22年の経験をもとに、少しずつカードを増やしています";
+route();
+</script>
+</body>
+</html>
